@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dashboard Keuangan</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:Segoe UI, Tahoma, Geneva, Verdana, sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;padding:10px}
+        .container{max-width:600px;margin:0 auto;background:white;border-radius:20px;box-shadow:0 10px 40px rgba(0,0,0,.2);overflow:hidden}
+        .header{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;padding:20px;text-align:center}
+        .user-info{display:flex;justify-content:space-between;align-items:center}
+        .logout-btn{background:rgba(255,255,255,.3);color:white;padding:8px 15px;border-radius:20px;text-decoration:none}
+        .month-selector{padding:12px 16px;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:8px}
+        .month-display{padding:8px 12px;border:2px solid #ddd;border-radius:10px;background:white;font-weight:600}
+        .tabs{display:flex;gap:0;border-bottom:2px solid #f0f0f0}
+        .tab-btn{flex:1;padding:12px;background:white;border:none;cursor:pointer;font-weight:600;color:#666;border-bottom:3px solid transparent;font-size:13px}
+        .tab-btn.active{color:#667eea;border-bottom-color:#667eea}
+        .tab-content{display:none;padding:16px;max-height:600px;overflow:auto}
+        .tab-content.active{display:block}
+        .summary-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+        .card{padding:12px;border-radius:10px;color:white;text-align:center;font-size:13px}
+        .card.income{background:linear-gradient(135deg,#10b981 0%,#059669 100%)}
+        .card.expense{background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%)}
+        .card.total{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);grid-column:1/-1}
+        .card-label{font-size:11px;opacity:.9;margin-bottom:4px}
+        .card-value{font-size:18px;font-weight:700}
+        .form-group{margin-bottom:12px}
+        .form-group label{display:block;margin-bottom:6px;font-weight:600;color:#333;font-size:13px}
+        .form-group input,.form-group select{width:100%;padding:10px;border:2px solid #ddd;border-radius:10px;font-size:13px}
+        .form-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        .submit-btn{width:100%;padding:12px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;border:none;border-radius:10px;margin-top:8px;font-weight:600}
+        /* Excel table style */
+        .excel-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+        .excel-table th{background:#f0f0f0;padding:8px;text-align:left;font-weight:600;border:1px solid #ddd}
+        .excel-table td{padding:8px;border:1px solid #ddd}
+        .excel-table tr:hover{background:#fafafa}
+        .excel-table .income{color:#10b981;font-weight:600}
+        .excel-table .expense{color:#f59e0b;font-weight:600}
+        /* history table */
+        .history-table{width:100%;border-collapse:collapse;font-size:12px}
+        .history-table th{background:#667eea;color:white;padding:10px;text-align:left;font-weight:600}
+        .history-table td{padding:10px;border-bottom:1px solid #f0f0f0}
+        .history-table tr:hover{background:#fafafa}
+        .history-table .date-cell{font-weight:600}
+        .history-table .time-cell{color:#999}
+        .history-table .amount{font-weight:600}
+        .history-table .income{color:#10b981}
+        .history-table .expense{color:#f59e0b}
+        .action-btn{padding:4px 8px;border-radius:4px;color:#fff;text-decoration:none;font-size:11px;margin-right:4px}
+        .edit-btn{background:#667eea}
+        .delete-btn{background:#ef4444}
+        .summary-row{background:#f9f9f9;font-weight:600}
+        .chart-container{position:relative;height:300px;margin:12px 0}
+        .controls{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;font-size:13px}
+        .controls select{padding:8px;border-radius:8px;border:2px solid #ddd}
+        .month-btn{padding:6px 10px;border:2px solid #ddd;background:white;border-radius:8px;cursor:pointer}
+        .empty-state{padding:24px;text-align:center;color:#999}
+        @media(max-width:480px){.container{border-radius:12px}.tab-btn{font-size:12px;padding:10px}.controls{gap:4px}}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="user-info">
+                <div>
+                    <h1 style="font-size:20px">💜 HomeFinance</h1>
+                    <div style="font-size:12px;opacity:.9">Smart finance for your family</div>
+                    <div style="font-size:11px;opacity:.8;margin-top:6px;line-height:1.4">HomeFinance memudahkan pencatatan pemasukan dan pengeluaran harian sekaligus memberikan gambaran yang jelas tentang kondisi keuangan keluarga Anda.</div>
+                </div>
+                <a href="/logout" class="logout-btn">Logout</a>
+            </div>
+        </div>
+
+        <div class="month-selector">
+            {% set months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'] %}
+            <div class="month-display">{{ months[(month|int)-1] }} {{ year }}</div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('input')">📝 Input</button>
+            <button class="tab-btn" onclick="switchTab('chart')">📊 Grafik</button>
+            <button class="tab-btn" onclick="switchTab('history')">📚 History</button>
+            <button class="tab-btn" onclick="switchTab('summary')">📈 Summary</button>
+        </div>
+
+        <!-- INPUT TAB -->
+        <div class="tab-content active" id="input">
+            <!-- Form tambah transaksi (POST) -->
+            <form method="post" action="{{ url_for('dashboard') }}">
+                <!-- Hidden input untuk preserve state -->
+                <input type="hidden" name="month" value="{{ month }}">
+                <input type="hidden" name="year" value="{{ year }}">
+                <input type="hidden" name="view" value="{{ view }}">
+                
+                <div class="form-group">
+                    <label>Jenis Transaksi</label>
+                    <select name="type" required>
+                        <option value="">Pilih Jenis</option>
+                        <option value="income">💵 Pemasukan</option>
+                        <option value="expense">💸 Pengeluaran</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Nominal</label>
+                    <input type="text" id="amountInput" placeholder="Rp. 0" required>
+                    <input type="hidden" name="amount" id="amountHidden">
+                </div>
+
+                <div class="form-group">
+                    <label>Keterangan</label>
+                    <input type="text" name="description" placeholder="Contoh: Gaji, Belanja" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Tanggal</label>
+                    <input type="date" name="date" required>
+                </div>
+
+                <button type="submit" class="submit-btn">➕ Tambah Transaksi</button>
+            </form>
+        </div>
+
+        <!-- CHART TAB -->
+        <div class="tab-content" id="chart">
+            <div class="controls">
+                <label style="font-weight:600">Tampilan:</label>
+                <select id="chartView">
+                    <option value="month" {% if view=='month' %}selected{% endif %}>Bulan</option>
+                    <option value="year" {% if view=='year' %}selected{% endif %}>Tahun</option>
+                </select>
+
+                <label style="font-weight:600">Bulan:</label>
+                <select id="chartMonth">
+                    {% for i in range(1,13) %}
+                        {% set ms = '%02d'|format(i) %}
+                        <option value="{{ ms }}" {% if month==ms %}selected{% endif %}>{{ months[i-1] }}</option>
+                    {% endfor %}
+                </select>
+
+                <label style="font-weight:600">Tahun:</label>
+                <div style="display:flex;gap:6px">
+                    <button class="month-btn" onclick="changeChartYear(-1)" type="button">◀</button>
+                    <div id="chartYearDisplay" class="month-display" style="padding:6px 10px">{{ year }}</div>
+                    <button class="month-btn" onclick="changeChartYear(1)" type="button">▶</button>
+                </div>
+
+                <button style="margin-left:auto;padding:8px 12px;background:#667eea;color:#fff;border-radius:8px;border:none;font-size:13px" onclick="applyChartFilters()" type="button">Terapkan</button>
+            </div>
+
+            <div class="summary-cards">
+                <div class="card income"><div class="card-label">Pemasukan</div><div class="card-value">Rp {{ "{:,.0f}".format(income).replace(',', '.') }}</div></div>
+                <div class="card expense"><div class="card-label">Pengeluaran</div><div class="card-value">Rp {{ "{:,.0f}".format(expense).replace(',', '.') }}</div></div>
+                <div class="card total"><div class="card-label">{% if view=='year' %}Saldo Tahun Ini{% else %}Saldo Bulan Ini{% endif %}</div><div class="card-value">Rp {{ "{:,.0f}".format(total).replace(',', '.') }}</div></div>
+            </div>
+
+            <div class="chart-container">
+                <canvas id="balanceChart"></canvas>
+            </div>
+        </div>
+
+        <!-- HISTORY TAB (Tabel Excel) -->
+        <div class="tab-content" id="history">
+            <div class="controls">
+                <label style="font-weight:600">Bulan:</label>
+                <select id="historyMonth">
+                    {% for i in range(1,13) %}
+                        {% set ms = '%02d'|format(i) %}
+                        <option value="{{ ms }}" {% if month==ms %}selected{% endif %}>{{ months[i-1] }}</option>
+                    {% endfor %}
+                </select>
+
+                <label style="font-weight:600">Tahun:</label>
+                <div style="display:flex;gap:6px">
+                    <button class="month-btn" onclick="changeHistoryYear(-1)" type="button">◀</button>
+                    <div id="historyYearDisplay" class="month-display" style="padding:6px 10px">{{ year }}</div>
+                    <button class="month-btn" onclick="changeHistoryYear(1)" type="button">▶</button>
+                </div>
+
+                <button style="margin-left:auto;padding:8px 12px;background:#667eea;color:#fff;border-radius:8px;border:none;font-size:13px" onclick="applyHistoryFilters()" type="button">Terapkan</button>
+            </div>
+
+            <div style="overflow-x:auto">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Tanggal</th>
+                            <th>Jam</th>
+                            <th>Keterangan</th>
+                            <th>Jenis</th>
+                            <th>Nominal</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if data %}
+                            {% for id, type, amount, description, date, time in data %}
+                                <tr>
+                                    <td class="date-cell">{{ date }}</td>
+                                    <td class="time-cell">{{ time }}</td>
+                                    <td>{{ description }}</td>
+                                    <td>{% if type=='income' %}💵 Masuk{% else %}💸 Keluar{% endif %}</td>
+                                    <td class="amount {% if type=='income' %}income{% else %}expense{% endif %}">
+                                        {% if type=='income' %}+{% else %}-{% endif %}Rp {{ "{:,.0f}".format(amount).replace(',', '.') }}
+                                    </td>
+                                    <td>
+                                        <a href="{{ url_for('edit', id=id) }}?next={{ request.full_path }}" class="action-btn edit-btn">Edit</a>
+                                        <!-- Di listing tiap baris: tombol hapus (POST) dengan next=current path -->
+                                        <form method="post" action="{{ url_for('delete', id=id) }}" style="display:inline">
+                                            <input type="hidden" name="next" value="{{ request.full_path }}">
+                                            <button type="submit" class="action-btn delete-btn" onclick="return confirm('Hapus?')">Hapus</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr><td colspan="6" class="empty-state">Belum ada transaksi</td></tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- SUMMARY TAB (Per Bulan & Per Tahun) -->
+        <div class="tab-content" id="summary">
+            <div class="controls">
+                <label style="font-weight:600">Tampilan:</label>
+                <select id="summaryView">
+                    <option value="month">Per Bulan</option>
+                    <option value="year">Per Tahun</option>
+                </select>
+
+                <label style="font-weight:600">Tahun:</label>
+                <div style="display:flex;gap:6px">
+                    <button class="month-btn" onclick="changeSummaryYear(-1)" type="button">◀</button>
+                    <div id="summaryYearDisplay" class="month-display" style="padding:6px 10px">{{ year }}</div>
+                    <button class="month-btn" onclick="changeSummaryYear(1)" type="button">▶</button>
+                </div>
+
+                <button style="margin-left:auto;padding:8px 12px;background:#667eea;color:#fff;border-radius:8px;border:none;font-size:13px" onclick="applySummaryFilters()" type="button">Terapkan</button>
+            </div>
+
+            <div id="summaryContent" style="overflow-x:auto">
+                <!-- Filled by JavaScript -->
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        function switchTab(name){
+            document.querySelectorAll('.tab-content').forEach(el=>el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+            document.getElementById(name).classList.add('active');
+            event.target.classList.add('active');
+            if(name==='chart' && window.balanceChartInstance){ setTimeout(()=>window.balanceChartInstance.resize(),120) }
+        }
+
+        const amountInput = document.getElementById('amountInput');
+        const amountHidden = document.getElementById('amountHidden');
+        if(amountInput){
+            amountInput.addEventListener('input', e=>{
+                let v = e.target.value.replace(/\D/g,'');
+                if(!v) { e.target.value=''; amountHidden.value=''; return }
+                let formatted = v.replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+                e.target.value = formatted;
+                amountHidden.value = v;
+            });
+        }
+        function syncAmountHidden(){ if(amountInput && amountHidden){ amountHidden.value = amountInput.value.replace(/\D/g,'') } }
+
+        let chartYear = parseInt("{{ year }}");
+        function changeChartYear(d){ chartYear += d; document.getElementById('chartYearDisplay').textContent = chartYear }
+        function applyChartFilters(){
+            const v=document.getElementById('chartView').value;
+            const m=document.getElementById('chartMonth').value;
+            window.location.href = '?month='+m+'&year='+document.getElementById('chartYearDisplay').textContent+'&view='+v;
+        }
+
+        let historyYear = parseInt("{{ year }}");
+        function changeHistoryYear(d){ historyYear+=d; document.getElementById('historyYearDisplay').textContent = historyYear }
+        function applyHistoryFilters(){ const m=document.getElementById('historyMonth').value; window.location.href='?month='+m+'&year='+document.getElementById('historyYearDisplay').textContent }
+
+        let summaryYear = parseInt("{{ year }}");
+        function changeSummaryYear(d){ summaryYear+=d; document.getElementById('summaryYearDisplay').textContent = summaryYear }
+        function applySummaryFilters(){
+            const v = document.getElementById('summaryView').value;
+            const y = document.getElementById('summaryYearDisplay').textContent;
+            renderSummary(v, y);
+        }
+
+        // Render Summary - DATA dari backend sebagai JavaScript array
+        const allData = [
+            {% for id, type, amount, description, date, time in data %}
+                [{{ id }}, "{{ type }}", {{ amount }}, "{{ description }}", "{{ date }}", "{{ time }}"]{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+        const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+        function renderSummary(view, year){
+            let html = '<table class="excel-table"><thead><tr>';
+            if(view === 'month'){
+                html += '<th>Tanggal</th><th>Pemasukan</th><th>Pengeluaran</th><th>Net</th></tr></thead><tbody>';
+                let daily = {};
+                allData.forEach(([id, type, amt, desc, date, time]) => {
+                    if(!daily[date]) daily[date] = {income:0, expense:0};
+                    if(type==='income') daily[date].income += amt;
+                    else daily[date].expense += amt;
+                });
+                Object.keys(daily).sort().forEach(d => {
+                    const inc = daily[d].income;
+                    const exp = daily[d].expense;
+                    const net = inc - exp;
+                    html += `<tr><td>${d}</td><td class="income">+Rp ${inc.toLocaleString('id-ID')}</td><td class="expense">-Rp ${exp.toLocaleString('id-ID')}</td><td class="${net>=0?'income':'expense'}">Rp ${Math.abs(net).toLocaleString('id-ID')}</td></tr>`;
+                });
+                let totalInc = 0, totalExp = 0;
+                allData.forEach(([id, type, amt]) => {
+                    if(type==='income') totalInc += amt;
+                    else totalExp += amt;
+                });
+                html += `<tr class="summary-row"><td>TOTAL</td><td class="income">+Rp ${totalInc.toLocaleString('id-ID')}</td><td class="expense">-Rp ${totalExp.toLocaleString('id-ID')}</td><td class="income">Rp ${(totalInc-totalExp).toLocaleString('id-ID')}</td></tr>`;
+            } else {
+                html += '<th>Bulan</th><th>Pemasukan</th><th>Pengeluaran</th><th>Net</th></tr></thead><tbody>';
+                let monthly = {};
+                for(let i=1; i<=12; i++) monthly[`${i-1}`] = {income:0, expense:0};
+                allData.forEach(([id, type, amt, desc, date, time]) => {
+                    const m = parseInt(date.split('-')[1]) - 1;
+                    if(type==='income') monthly[m].income += amt;
+                    else monthly[m].expense += amt;
+                });
+                let totalInc = 0, totalExp = 0;
+                Object.keys(monthly).forEach(m => {
+                    const inc = monthly[m].income;
+                    const exp = monthly[m].expense;
+                    const net = inc - exp;
+                    totalInc += inc; totalExp += exp;
+                    html += `<tr><td>${months[m]}</td><td class="income">+Rp ${inc.toLocaleString('id-ID')}</td><td class="expense">-Rp ${exp.toLocaleString('id-ID')}</td><td class="${net>=0?'income':'expense'}">Rp ${Math.abs(net).toLocaleString('id-ID')}</td></tr>`;
+                });
+                html += `<tr class="summary-row"><td>TOTAL</td><td class="income">+Rp ${totalInc.toLocaleString('id-ID')}</td><td class="expense">-Rp ${totalExp.toLocaleString('id-ID')}</td><td class="income">Rp ${(totalInc-totalExp).toLocaleString('id-ID')}</td></tr>`;
+            }
+            html += '</tbody></table>';
+            document.getElementById('summaryContent').innerHTML = html;
+        }
+        renderSummary('month', '{{ year }}');
+
+        // Chart
+        const labels = {{ labels | safe }};
+        const balances = {{ balances | safe }};
+        window.balanceChartInstance = null;
+        if(labels.length>0){
+            const ctx = document.getElementById('balanceChart');
+            if(ctx){
+                window.balanceChartInstance = new Chart(ctx, {
+                    type:'line',
+                    data:{ labels: labels, datasets:[{ label:'Saldo', data:balances, borderColor:'#667eea', backgroundColor:'rgba(102,126,234,0.12)', borderWidth:3, fill:true, tension:0.4, pointRadius:4 }]},
+                    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false} }, scales:{ y:{ ticks:{ callback:function(v){ return 'Rp '+v.toLocaleString('id-ID') } } } } }
+                });
+            }
+        }
+    </script>
+</body>
+</html>

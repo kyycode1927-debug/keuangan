@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Edit Transaksi</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:Segoe UI, Tahoma, Geneva, Verdana, sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;padding:10px}
+        .container{max-width:600px;margin:0 auto;background:white;border-radius:20px;box-shadow:0 10px 40px rgba(0,0,0,.2);overflow:hidden}
+        .header{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;padding:20px;text-align:center}
+        .header h1{font-size:20px;margin-bottom:8px}
+        .header p{font-size:12px;opacity:.9}
+        .content{padding:20px}
+        .back-btn{display:inline-block;margin-bottom:16px;padding:8px 15px;background:#f0f0f0;color:#333;text-decoration:none;border-radius:10px;font-weight:600;transition:.3s}
+        .back-btn:hover{background:#e0e0e0}
+        .form-group{margin-bottom:12px}
+        .form-group label{display:block;margin-bottom:6px;font-weight:600;color:#333;font-size:13px}
+        .form-group input,.form-group select{width:100%;padding:10px;border:2px solid #ddd;border-radius:10px;font-size:13px;font-family:inherit}
+        .form-group input:focus,.form-group select:focus{outline:none;border-color:#667eea;box-shadow:0 0 0 3px rgba(102,126,234,0.1)}
+        .form-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        .submit-btn{width:100%;padding:12px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;border:none;border-radius:10px;margin-top:8px;font-weight:600;cursor:pointer;transition:.3s}
+        .submit-btn:hover{transform:translateY(-2px);box-shadow:0 5px 20px rgba(102,126,234,.4)}
+        .delete-btn{width:100%;padding:12px;background:#ef4444;color:#fff;border:none;border-radius:10px;margin-top:8px;font-weight:600;cursor:pointer;transition:.3s}
+        .delete-btn:hover{background:#dc2626}
+        .info-box{background:#f9f9f9;padding:12px;border-radius:10px;margin-bottom:16px;font-size:12px;color:#666}
+        @media(max-width:480px){.container{border-radius:12px}.header h1{font-size:18px}.form-row{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 style="font-size:20px">💜 HomeFinance</h1>
+            <p style="font-size:12px">✏️ Edit Transaksi</p>
+            <p style="font-size:11px;opacity:.8;margin-top:6px">Smart finance for your family</p>
+        </div>
+
+        <div class="content">
+            <a href="javascript:history.back()" class="back-btn">← Kembali</a>
+
+            {% if data %}
+                <div class="info-box">
+                    📌 Tanggal: <strong>{{ data[3] }}</strong> | Jam: <strong>{{ data[4] }}</strong> (tidak bisa diubah)
+                </div>
+
+                <form method="post" action="{{ url_for('edit', id=id) }}">
+                    <div class="form-group">
+                        <label>Jenis Transaksi</label>
+                        <select name="type" required>
+                            <option value="income" {% if data[0]=='income' %}selected{% endif %}>💵 Pemasukan</option>
+                            <option value="expense" {% if data[0]=='expense' %}selected{% endif %}>💸 Pengeluaran</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Nominal</label>
+                        <input type="text" id="amountInput" placeholder="Rp. 0" value="{{ "{:,.0f}".format(data[1]).replace(',', '.') }}" required>
+                        <input type="hidden" name="amount" id="amountHidden">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Keterangan</label>
+                        <input type="text" name="description" value="{{ data[2] }}" placeholder="Contoh: Gaji, Belanja" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Tanggal</label>
+                        <input type="date" name="date" value="{{ data[3] }}" required>
+                    </div>
+
+                    <input type="hidden" name="next" value="{{ next }}">
+                    <input type="hidden" name="view" value="{{ request.args.get('view','month') }}">
+                    <input type="hidden" name="month" value="{{ request.args.get('month', month) }}">
+                    <input type="hidden" name="year" value="{{ request.args.get('year', year) }}">
+
+                    <input name="type" value="{{ data[0] }}">
+
+                    <button type="submit" class="submit-btn">💾 Simpan Perubahan</button>
+                </form>
+
+                <a href="/delete/{{ id }}" class="delete-btn" style="display:block;text-align:center;text-decoration:none" onclick="return confirm('Hapus transaksi ini?')">🗑️ Hapus Transaksi</a>
+            {% else %}
+                <div class="info-box" style="background:#fee;color:#c33">
+                    ⚠️ Transaksi tidak ditemukan
+                </div>
+                <a href="javascript:history.back()" class="back-btn">← Kembali</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        const amountInput = document.getElementById('amountInput');
+        const amountHidden = document.getElementById('amountHidden');
+        
+        if(amountInput){
+            amountInput.addEventListener('input', e=>{
+                let v = e.target.value.replace(/\D/g,'')
+                if(!v) { e.target.value=''; amountHidden.value=''; return }
+                let formatted = v.replace(/\B(?=(\d{3})+(?!\d))/g,'.')
+                e.target.value = formatted
+                amountHidden.value = v
+            })
+            
+            // Trigger format saat page load
+            amountInput.dispatchEvent(new Event('input'))
+            if(amountInput && amountHidden){ 
+                amountHidden.value = amountInput.value.replace(/\D/g,'') 
+            } on syncAmountHidden(){ 
+        }   if(amountInput && amountHidden){ 
+    </script>   amountHidden.value = amountInput.value.replace(/\D/g,'') 
+</body>     } 
+</html> }
+    </script>
+</body>
+</html>

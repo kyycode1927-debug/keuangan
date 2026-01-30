@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Login</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<div class="header">
+    <h1 style="font-size:22px">💜 HomeFinance</h1>
+    <p style="font-size:12px;opacity:.9">Smart finance for your family</p>
+    <p style="font-size:11px;opacity:.8;margin-top:8px;line-height:1.4">HomeFinance memudahkan pencatatan pemasukan dan pengeluaran harian sekaligus memberikan gambaran yang jelas tentang kondisi keuangan keluarga Anda.</p>
+</div>
+
+<div class="container">
+    <h2>Login</h2>
+
+    {% if error %}
+    <p style="color:red">{{ error }}</p>
+    {% endif %}
+
+    <form method="post" class="form-card">
+        <input name="username" placeholder="Username" required>
+        <input type="password" name="password" placeholder="Password" required>
+        <button>Login</button>
+    </form>
+</div>
+
+</body>
+</html>
